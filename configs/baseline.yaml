@@ -1,0 +1,6 @@
+version: 1
+name: pctr
+seed: 17
+metric: ndcg@10
+data_version: prepared-day3-v1
+token_cost: null
