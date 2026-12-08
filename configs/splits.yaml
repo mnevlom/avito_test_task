@@ -1,0 +1,16 @@
+version: 1
+inputs:
+  train: train.csv.gz
+  test: test.csv.gz
+keys:
+  - search_id
+  - item_id
+train_days: [0, 1, 2]
+dev_day: 3
+holdout_day: 4
+agent_visible:
+  - public/train.parquet
+  - public/dev.parquet
+private:
+  - private/dev_labels.parquet
+  - private/holdout.parquet
