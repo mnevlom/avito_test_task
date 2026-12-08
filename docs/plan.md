@@ -31,13 +31,13 @@
 
 ### Task 1: Метрика и контракт ответа
 
-**Files:** Create `src/avito_rank/metric.py`, `src/avito_rank/submission.py`, `tests/test_metric.py`, `tests/test_submission.py`, `pyproject.toml`; copy the original task description and packer to `docs/source/README.md` and `tools/pack_submission.py` without modifying originals.
+**Files:** Create `src/avito_rank/metric.py`, `src/avito_rank/submission.py`, `tests/test_metric.py`, `tests/test_submission.py`, `pyproject.toml`, `Dockerfile`; copy the original task description and packer to `docs/source/README.md` and `tools/pack_submission.py` without modifying originals.
 
 **Interfaces:** `mean_ndcg_at_10(frame: pandas.DataFrame) -> float` consumes `search_id,item_id,target,score`; `validate_submission(template: pandas.DataFrame, predictions: pandas.DataFrame) -> pandas.DataFrame` returns predictions aligned to template rows.
 
 - [ ] Write tests for exact DCG/IDCG, empty-positive groups, string tie-breaking, duplicate/missing pairs and non-finite scores.
 - [ ] Run tests and confirm they fail before implementation.
-- [ ] Implement the two interfaces and package metadata with Python 3.11 dependencies.
+- [ ] Implement the two interfaces, package metadata and a minimal Python 3.11 test image.
 - [ ] Run focused tests and confirm pass; copy source task files.
 - [ ] Commit this task.
 
@@ -67,9 +67,9 @@
 
 ### Task 4: Контейнеры и R&D-Agent adapter
 
-**Files:** Create `Dockerfile`, `compose.yaml`, `.env.example`, `agents/rdagent/description.md`, `agents/rdagent/README.md`, `scripts/smoke.ps1`, `tests/test_agent_bundle.py`.
+**Files:** Modify `Dockerfile`; create `compose.yaml`, `.env.example`, `agents/rdagent/description.md`, `agents/rdagent/README.md`, `scripts/smoke.ps1`, `tests/test_agent_bundle.py`.
 
-**Interfaces:** A Compose service runs the trusted project commands; separate services run Gpt2Giga and the R&D-Agent controller. The adapter exposes public train and dev features and invokes the trusted evaluator without exposing dev or holdout labels to generated code.
+**Interfaces:** A Compose service runs the trusted project commands; separate services run Gpt2Giga and the R&D-Agent controller. The adapter exposes public train and dev features; a trusted grading process calls `evaluate_run` from Task 3 and returns only feedback without exposing dev or holdout labels to generated code.
 
 - [ ] Write bundle-isolation tests and a smoke check for imports, Docker access and paths.
 - [ ] Run tests and confirm failure.
@@ -81,7 +81,7 @@
 
 **Files:** Create `src/avito_rank/finalize.py`, `tests/test_finalize.py`, `scripts/finalize.ps1`.
 
-**Interfaces:** `finalize_predictions(template_path: pathlib.Path, predictions_path: pathlib.Path, output_path: pathlib.Path) -> pathlib.Path` validates all pairs, writes `search_id,item_id,score` in template order and invokes the original packer only when requested.
+**Interfaces:** `finalize_predictions(template_path: pathlib.Path, predictions_path: pathlib.Path, output_path: pathlib.Path) -> pathlib.Path` validates all pairs and writes `search_id,item_id,score` in template order. The CLI has optional `--pack-output` to invoke the original packer.
 
 - [ ] Write tests using a small template with missing, duplicate, non-finite and valid predictions.
 - [ ] Run tests and confirm failure.
