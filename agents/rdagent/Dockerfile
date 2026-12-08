@@ -1,0 +1,24 @@
+FROM python:3.11.14-slim-bookworm
+
+ARG MINIFORGE_VERSION=24.11.3-0
+ARG RDAGENT_VERSION=1.0.0
+
+ENV CONDA_DIR=/opt/conda \
+    PATH=/opt/conda/bin:/usr/local/bin:/usr/bin:/bin \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONUNBUFFERED=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl bzip2 \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL "https://github.com/conda-forge/miniforge/releases/download/${MINIFORGE_VERSION}/Miniforge3-${MINIFORGE_VERSION}-Linux-x86_64.sh" -o /tmp/miniforge.sh \
+    && bash /tmp/miniforge.sh -b -p "${CONDA_DIR}" \
+    && rm /tmp/miniforge.sh \
+    && conda install -y -n base python=3.11 pip=25.2 \
+    && conda clean -afy \
+    && python -m pip install "rdagent==${RDAGENT_VERSION}" \
+    && python -c "import rdagent; from rdagent.scenarios.data_science.scen import DataScienceScen"
+
+WORKDIR /workspace
+CMD ["rdagent", "data_science", "--competition", "avito-ranking"]

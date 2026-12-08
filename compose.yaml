@@ -1,0 +1,101 @@
+services:
+  project:
+    image: avito-rank-project:task5
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: [tools]
+    working_dir: /app
+    command: ["python", "-m", "pytest", "-q"]
+    mem_limit: 4g
+    cpus: 2.0
+
+  grader:
+    image: avito-rank-grader:task5
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "-m", "avito_rank.grader_server"]
+    environment:
+      AVITO_LABELS_PATH: /private/dev_labels.parquet
+      AVITO_GRADER_RUN_ROOT: /private-runs
+      AVITO_GRADER_HOST: 0.0.0.0
+      AVITO_GRADER_PORT: "8000"
+    volumes:
+      - type: bind
+        source: ./data/prepared/private/dev_labels.parquet
+        target: /private/dev_labels.parquet
+        read_only: true
+      - type: bind
+        source: ./runs/grader
+        target: /private-runs
+    ports:
+      - "127.0.0.1:8000:8000"
+    mem_limit: 2g
+    cpus: 1.0
+
+  gpt2giga:
+    image: ghcr.io/ai-forever/gpt2giga:0.3.1
+    profiles: [live]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      GPT2GIGA_MODE: DEV
+      GPT2GIGA_HOST: 0.0.0.0
+      GPT2GIGA_PORT: "8090"
+      GPT2GIGA_ENABLE_API_KEY_AUTH: "True"
+      GPT2GIGA_API_KEY: ${GPT2GIGA_API_KEY:-}
+      GIGACHAT_CREDENTIALS: ${GIGACHAT_CREDENTIALS:-}
+      GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
+      GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-3-Ultra}
+    ports:
+      - "127.0.0.1:8090:8090"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 4g
+    cpus: 2.0
+
+  rdagent:
+    image: avito-rank-rdagent:task5
+    build:
+      context: .
+      dockerfile: agents/rdagent/Dockerfile
+    profiles: [agent]
+    working_dir: /workspace/runs
+    environment:
+      DS_CODER_COSTEER_ENV_TYPE: conda
+      DS_SCEN: rdagent.scenarios.data_science.scen.DataScienceScen
+      DS_LOCAL_DATA_PATH: /data/bundle
+      DS_CODER_ON_WHOLE_PIPELINE: "True"
+      DS_IF_USING_MLE_DATA: "False"
+      DS_SAMPLE_DATA_BY_LLM: "False"
+      AVITO_GRADER_URL: http://grader:8000/score
+      CHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-3-Ultra}
+      EMBEDDING_MODEL: ${GIGACHAT_EMBEDDING_MODEL:-EmbeddingsGigaR}
+      OPENAI_API_BASE: http://gpt2giga:8090/v1
+      OPENAI_API_KEY: ${GPT2GIGA_API_KEY:-}
+      HOME: /workspace/runs/home
+    depends_on:
+      grader:
+        condition: service_started
+      gpt2giga:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ./data/prepared/rdagent_bundle
+        target: /data/bundle
+        read_only: true
+      - type: bind
+        source: ./runs/agent
+        target: /workspace/runs
+    mem_limit: 10g
+    cpus: 4.0
