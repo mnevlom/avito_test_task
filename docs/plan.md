@@ -45,7 +45,7 @@
 
 **Files:** Create `src/avito_rank/data.py`, `src/avito_rank/splits.py`, `tests/test_splits.py`, `configs/splits.yaml`.
 
-**Interfaces:** `prepare_data(source_dir: pathlib.Path, output_dir: pathlib.Path) -> dict[str, pathlib.Path]` reads raw files and writes prepared Parquet plus manifests; `split_train(frame: pandas.DataFrame) -> tuple[pandas.DataFrame, pandas.DataFrame, pandas.DataFrame]` returns train days 0–2, dev day 3, holdout day 4.
+**Interfaces:** `prepare_data(source_dir: pathlib.Path, output_dir: pathlib.Path) -> dict[str, pathlib.Path]` reads raw files and writes Parquet plus `manifest.json`; `split_train(frame: pandas.DataFrame) -> tuple[pandas.DataFrame, pandas.DataFrame, pandas.DataFrame]` returns train days 0–2, dev day 3, holdout day 4. Output layout: `output_dir/public/train.parquet` with target, `output_dir/public/dev.parquet` without target, `output_dir/private/dev_labels.parquet`, `output_dir/private/holdout.parquet` with target, `output_dir/public/test.parquet` without target. Keys `search_id,item_id` stay strings. The returned dictionary maps `train`, `dev`, `dev_labels`, `holdout`, `test`, `manifest` to these paths. Only `public/train.parquet` and `public/dev.parquet` may be mounted for iterative agent runs.
 
 - [ ] Write tests for complete search groups, day allocation, row/key counts and no day-4 labels in agent-visible output.
 - [ ] Run tests and confirm failure.
