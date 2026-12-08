@@ -65,19 +65,31 @@
 - [ ] Run on the prepared day-3 split and record the first reference NDCG@10.
 - [ ] Commit this task.
 
-### Task 4: Контейнеры и R&D-Agent adapter
+### Task 4: Пакет агента и закрытый оценщик
 
-**Files:** Create `compose.yaml`, `.env.example`, `README.md`, `agents/rdagent/Dockerfile`, `agents/rdagent/description.md`, `agents/rdagent/README.md`, `scripts/smoke.ps1`, `tests/test_agent_bundle.py`; modify `src/avito_rank/experiment.py` only if a trusted grader adapter needs it. Keep the Task-1 `Dockerfile` as the test/project image and preserve the root `.dockerignore`.
+**Files:** Create `src/avito_rank/agent_bundle.py`, `src/avito_rank/grader.py`, `agents/rdagent/description.md`, `agents/rdagent/grade.py`, `agents/rdagent/valid.py`, `tests/test_agent_bundle.py`, `tests/test_grader.py`; update `pyproject.toml` for a small HTTP server and test client.
 
-**Interfaces:** A Compose service runs the trusted project commands; separate services run Gpt2Giga and the R&D-Agent controller. First use `DS_CODER_COSTEER_ENV_TYPE=conda` inside the controller container, with no Docker socket mount. The adapter exposes public train and dev features; a trusted grading process calls `evaluate_run` from Task 3 and returns only feedback without exposing dev or holdout labels to generated code. The agent container must not mount `output_dir/private` or the original raw-data folder.
+**Interfaces:** `build_agent_bundle(prepared_dir: pathlib.Path, bundle_dir: pathlib.Path) -> pathlib.Path` creates an RD-Agent custom-task layout: `avito-ranking/train/train.csv` (days 0–2 with target), `avito-ranking/test/test.csv` (day 3 without target), `avito-ranking/sample_submission.csv` (day-3 keys and zero score), `avito-ranking/description.md`, plus `eval/avito-ranking/grade.py` and `valid.py`. The eval scripts contain no labels. `create_app(labels_path: pathlib.Path, run_root: pathlib.Path) -> FastAPI` has `GET /health` and `POST /score` accepting raw CSV bytes and returning JSON with `score`; it reads labels only from its private mount and invokes `evaluate_run` from Task 3. Neither bundle nor HTTP response exposes labels or day-4 data.
 
-- [ ] Write bundle-isolation tests and a smoke check for imports, Conda execution and paths.
+- [ ] Write tests for bundle layout, key/count preservation, public label isolation, malformed CSV and exact grader score.
 - [ ] Run tests and confirm failure.
-- [ ] Pin container dependencies; wire mounts, resource limits, secrets through environment and agent configuration.
-- [ ] Build and run the container smoke test; document any live GigaChat checks requiring credentials.
+- [ ] Implement bundle materialization and grader; use only the trusted day-3 labels for scoring.
+- [ ] Run the full suite in Docker and materialize the full day-3 bundle; verify its counts.
 - [ ] Commit this task.
 
-### Task 5: Финальный путь к отправке
+### Task 5: Контейнеры и R&D-Agent runtime
+
+**Files:** Create `compose.yaml`, `.env.example`, `README.md`, `agents/rdagent/Dockerfile`, `agents/rdagent/README.md`, `scripts/smoke.ps1`; keep the Task-1 `Dockerfile` as the test/project image and preserve the root `.dockerignore`.
+
+**Interfaces:** Compose services `project`, `grader`, `gpt2giga`, `rdagent`. The grader alone mounts `data/prepared/private/dev_labels.parquet`; the agent mounts only the materialized bundle and writable runs. Start with `DS_CODER_COSTEER_ENV_TYPE=conda` inside the agent container, no Docker socket mount. Gpt2Giga uses a pinned published image and takes credentials from ignored `.env`; a no-credential smoke test checks Compose configuration, images, mounts, imports and grader health without invoking an LLM.
+
+- [ ] Write a smoke script that fails if the agent mounts raw or private paths, imports fail or the grader is unreachable.
+- [ ] Run the smoke script and confirm expected failure before wiring services.
+- [ ] Pin container dependencies; wire mounts, resource limits, secrets through environment and agent configuration.
+- [ ] Build and run the no-credential smoke test; document live GigaChat checks requiring credentials.
+- [ ] Commit this task.
+
+### Task 6: Финальный путь к отправке
 
 **Files:** Create `src/avito_rank/finalize.py`, `tests/test_finalize.py`, `scripts/finalize.ps1`.
 
