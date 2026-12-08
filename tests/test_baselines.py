@@ -48,7 +48,7 @@ def test_evaluate_run_computes_ndcg_and_writes_reproducibility_artifacts(tmp_pat
     assert metadata["artifacts"]["answers"] == "answers.parquet"
     assert metadata["seed"] == 17
     assert metadata["elapsed_seconds"] >= 0
-    assert metadata["token_cost"] is None
+    assert metadata["token_cost"] == 0
     assert (tmp_path / "config.yaml").is_file()
     assert pd.read_parquet(tmp_path / "predictions.parquet").equals(predictions)
     assert pd.read_parquet(tmp_path / "answers.parquet").equals(answers)

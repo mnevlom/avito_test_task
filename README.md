@@ -68,25 +68,48 @@ query `http://127.0.0.1:8000/health`.
 ## Live GigaChat checks
 
 Copy `.env.example` to `.env`, then set the GigaChat credentials and a random
-local `GPT2GIGA_API_KEY`. `.env` is ignored by Git. Never print it in build or
-runtime logs. Start the gateway with:
+local `GPT2GIGA_API_KEY`. `.env` is ignored by Git. GigaChat credentials stay
+in the Gpt2Giga service. The bounded runner uses the local API key only for its
+accounting proxy; RD-Agent receives a separate random per-run key and runs
+under a separate UID, without `GPT2GIGA_API_KEY` in its environment.
+
+Before a real run, make separate limited calls to verify chat, JSON output,
+tool calls, and embeddings against the selected GigaChat quota. The Compose
+agent uses `GigaChat-3-Ultra` and `EmbeddingsGigaR` by default, and calls the
+grader over the private Compose network. Start the authenticated upstream
+gateway with:
 
 ```powershell
 docker compose --profile live up -d gpt2giga
 ```
 
-Before an agent run, make separate limited calls to verify chat, JSON output,
-tool calls, and embeddings against the selected GigaChat quota. The Compose
-agent uses `GigaChat-3-Ultra` and `EmbeddingsGigaR` by default, and calls the
-grader over the private Compose network. Start a bounded agent iteration with:
+Start one bounded iteration with:
 
 ```powershell
-docker compose --profile agent --profile live run --rm rdagent rdagent data_science --competition avito-ranking --loop-n 1
+./scripts/run-agent.ps1
 ```
 
-The agent container uses the documented Conda coder mode, receives only the
-public bundle and `runs/agent`, and has no Docker socket. The grader alone
-mounts `data/prepared/private/dev_labels.parquet` and writable `runs/grader`.
+The Docker image default command also invokes the bounded runner, so running
+the Compose service cannot skip these controls. Set positive
+`AVITO_RUN_SECONDS` and `AVITO_TOKEN_BUDGET` values explicitly in `.env`; there
+are no run-limit defaults, and the runner fails before starting its gateway
+when either value is missing or invalid. On wall-time expiry it terminates the
+RD-Agent process group, with a five-second grace before forced kill. The runner serializes
+chat and embedding requests, rejects streaming, caps each request body at
+32,768 bytes and each chat completion at 2,048 tokens, and blocks further
+requests when cumulative reported usage reaches the budget. A single request
+that began below the threshold can cross it; that one request is the maximum
+overshoot opportunity. Its input and requested output are bounded as above,
+but provider-side prompt transformations mean the exact token overshoot
+cannot be guaranteed. If the provider omits valid usage, the gateway fails
+closed and the run record marks accounting incomplete.
+
+Each run writes an ignored `runs/agent/agent-usage-<run-id>.json` artifact
+with duration, configured limits, actual reported prompt/completion/total
+tokens, request count, exit code, and termination reason. The agent container
+uses the documented Conda coder mode, receives only the public bundle and
+`runs/agent`, and has no Docker socket. The grader alone mounts
+`data/prepared/private/dev_labels.parquet` and writable `runs/grader`.
 `data/raw`, the private label directory, and `runs/grader` are excluded from
 the agent image/build context and are never mounted into the agent service.
 `DS_SAMPLE_DATA_BY_LLM=True` makes RD-Agent 1.0.0 use the complete competition

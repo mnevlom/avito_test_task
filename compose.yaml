@@ -80,10 +80,16 @@ services:
       DS_SAMPLE_DATA_BY_LLM: "True"
       ENABLE_CACHE: "False"
       AVITO_GRADER_URL: http://grader:8000/score
+      AVITO_UPSTREAM_API_BASE: http://gpt2giga:8090/v1
+      AVITO_RUN_SECONDS: ${AVITO_RUN_SECONDS:-}
+      AVITO_TOKEN_BUDGET: ${AVITO_TOKEN_BUDGET:-}
+      AVITO_MAX_REQUEST_BYTES: ${AVITO_MAX_REQUEST_BYTES:-32768}
+      AVITO_MAX_COMPLETION_TOKENS: ${AVITO_MAX_COMPLETION_TOKENS:-2048}
+      AVITO_RUN_ARTIFACT_DIR: /workspace/runs
+      GPT2GIGA_API_KEY: ${GPT2GIGA_API_KEY:-}
       CHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-3-Ultra}
+      CHAT_STREAM: "False"
       EMBEDDING_MODEL: ${GIGACHAT_EMBEDDING_MODEL:-EmbeddingsGigaR}
-      OPENAI_API_BASE: http://gpt2giga:8090/v1
-      OPENAI_API_KEY: ${GPT2GIGA_API_KEY:-}
       HOME: /workspace/runs/home
     depends_on:
       grader:

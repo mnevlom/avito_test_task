@@ -21,5 +21,17 @@ RUN apt-get update \
     && python -m pip install "rdagent==${RDAGENT_VERSION}" \
     && python -c "import rdagent; from rdagent.scenarios.data_science.scen import DataScienceScen"
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends passwd \
+    && rm -rf /var/lib/apt/lists/* \
+    && /usr/sbin/groupadd --gid 10001 agent \
+    && /usr/sbin/useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin agent
+
+COPY pyproject.toml .
+COPY src ./src
+RUN python -m pip install --no-deps . \
+    && python -c "import fastapi, httpx, uvicorn; print('bounded gateway dependencies available')"
+COPY scripts/bounded_smoke.py /workspace/bounded_smoke.py
+
 WORKDIR /workspace
-CMD ["rdagent", "data_science", "--competition", "avito-ranking"]
+CMD ["python", "-m", "avito_rank.agent_runner", "--", "rdagent", "data_science", "--competition", "avito-ranking", "--loop-n", "1"]
