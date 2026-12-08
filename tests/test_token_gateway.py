@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 import time
@@ -7,9 +8,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from avito_rank.token_gateway import create_app
+from avito_rank.token_gateway import _read_limited_body, create_app
 
 
 def build_client(handler, *, budget: int = 20) -> TestClient:
@@ -82,6 +85,97 @@ def test_missing_upstream_usage_fails_closed_and_marks_run_unaccountable() -> No
     assert usage["accounting_complete"] is False
 
 
+@pytest.mark.parametrize(
+    "upstream_usage",
+    [
+        {},
+        {"prompt_tokens": 9},
+        {"completion_tokens": 2},
+        {"total_tokens": 0},
+        {"prompt_tokens": 100, "total_tokens": 1},
+    ],
+    ids=["empty", "prompt-only", "completion-only", "zero-total", "inconsistent-partial"],
+)
+def test_empty_or_partial_usage_without_total_fails_closed(upstream_usage: dict[str, int]) -> None:
+    def upstream(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": [], "usage": upstream_usage})
+
+    with build_client(upstream) as client:
+        response = client.post(
+            "/v1/embeddings",
+            headers={"Authorization": "Bearer client-secret"},
+            json={"model": "test-embedding", "input": "hello"},
+        )
+        usage = client.get("/usage").json()
+
+    assert response.status_code == 502
+    assert "usage" in response.json()["detail"].lower()
+    assert usage["termination_reason"] == "usage_unavailable"
+    assert usage["accounting_complete"] is False
+    assert usage["total_tokens"] == 0
+
+
+def test_total_only_usage_is_counted_without_inventing_prompt_breakdown() -> None:
+    def upstream(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": [], "usage": {"total_tokens": 5}})
+
+    with build_client(upstream) as client:
+        response = client.post(
+            "/v1/embeddings",
+            headers={"Authorization": "Bearer client-secret"},
+            json={"model": "test-embedding", "input": "hello"},
+        )
+        usage = client.get("/usage").json()
+
+    assert response.status_code == 200
+    assert usage["total_tokens"] == 5
+    assert usage["prompt_tokens"] is None
+    assert usage["completion_tokens"] is None
+
+
+def test_prompt_and_completion_without_total_are_counted_explicitly() -> None:
+    def upstream(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"data": [], "usage": {"prompt_tokens": 4, "completion_tokens": 2}},
+        )
+
+    with build_client(upstream) as client:
+        response = client.post(
+            "/v1/embeddings",
+            headers={"Authorization": "Bearer client-secret"},
+            json={"model": "test-embedding", "input": "hello"},
+        )
+        usage = client.get("/usage").json()
+
+    assert response.status_code == 200
+    assert usage["prompt_tokens"] == 4
+    assert usage["completion_tokens"] == 2
+    assert usage["total_tokens"] == 6
+
+
+def test_oversized_body_stops_consuming_request_stream_at_limit() -> None:
+    class ChunkedRequest:
+        def __init__(self) -> None:
+            self.consumed_chunks = 0
+            self.headers = {}
+
+        async def stream(self):
+            for chunk in (b"a" * 100, b"b" * 100, b"c" * 100, b"d" * 100):
+                self.consumed_chunks += 1
+                yield chunk
+
+    request = ChunkedRequest()
+    try:
+        asyncio.run(_read_limited_body(request, 250))
+    except HTTPException as exc:
+        assert exc.status_code == 413
+    else:
+        raise AssertionError("oversized request must be rejected")
+
+    assert request.consumed_chunks == 3
+
+
 def test_streaming_is_rejected_before_upstream_call() -> None:
     calls = 0
 
@@ -138,6 +232,7 @@ def test_rejects_oversized_requests_and_clamps_completion_tokens() -> None:
     assert response.status_code == 200
     assert seen[0]["max_tokens"] == 5
     assert oversized.status_code == 413
+    assert len(seen) == 1
 
 
 def test_serializes_parallel_requests_before_checking_cumulative_budget() -> None:

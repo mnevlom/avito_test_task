@@ -14,21 +14,63 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 
 
-def _usage_counts(payload: dict[str, Any]) -> tuple[int, int, int] | None:
+def _usage_counts(payload: dict[str, Any]) -> tuple[int | None, int | None, int] | None:
     usage = payload.get("usage")
     if not isinstance(usage, dict):
         return None
-    prompt = usage.get("prompt_tokens", 0)
-    completion = usage.get("completion_tokens", 0)
+
+    has_prompt = "prompt_tokens" in usage
+    has_completion = "completion_tokens" in usage
+    has_total = "total_tokens" in usage
+    prompt = usage.get("prompt_tokens")
+    completion = usage.get("completion_tokens")
     total = usage.get("total_tokens")
-    values = (prompt, completion, total)
-    if any(type(value) is not int or value < 0 for value in values[:2]):
+    if has_prompt and (type(prompt) is not int or prompt < 0):
         return None
-    if total is None:
-        total = prompt + completion
-    if type(total) is not int or total < 0 or total < prompt + completion:
+    if has_completion and (type(completion) is not int or completion < 0):
+        return None
+    if has_total:
+        if type(total) is not int or total <= 0:
+            return None
+        if prompt is not None and prompt > total:
+            return None
+        if completion is not None and completion > total:
+            return None
+        if prompt is not None and completion is not None:
+            if prompt + completion > total:
+                return None
+        elif prompt is not None:
+            completion = total - prompt
+        elif completion is not None:
+            prompt = total - completion
+        return prompt, completion, total
+    if not has_prompt or not has_completion:
+        return None
+    total = prompt + completion
+    if total <= 0:
         return None
     return prompt, completion, total
+
+
+async def _read_limited_body(request: Request, max_bytes: int) -> bytes:
+    declared_length = request.headers.get("content-length")
+    if declared_length is not None:
+        try:
+            declared_bytes = int(declared_length)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="invalid content length") from exc
+        if declared_bytes < 0:
+            raise HTTPException(status_code=400, detail="invalid content length")
+        if declared_bytes > max_bytes:
+            raise HTTPException(status_code=413, detail="request exceeds bounded gateway size")
+    chunks: list[bytes] = []
+    received = 0
+    async for chunk in request.stream():
+        received += len(chunk)
+        if received > max_bytes:
+            raise HTTPException(status_code=413, detail="request exceeds bounded gateway size")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def create_app(
@@ -99,9 +141,7 @@ def create_app(
         if endpoint not in {"chat/completions", "embeddings"}:
             raise HTTPException(status_code=404, detail="unsupported endpoint")
 
-        body = await request.body()
-        if len(body) > max_request_bytes:
-            raise HTTPException(status_code=413, detail="request exceeds bounded gateway size")
+        body = await _read_limited_body(request, max_request_bytes)
         try:
             payload = httpx.Response(200, content=body).json()
         except ValueError as exc:
@@ -164,8 +204,14 @@ def create_app(
                 raise HTTPException(status_code=502, detail="upstream response omitted valid usage counts")
 
             prompt_tokens, completion_tokens, total_tokens = counts
-            accounting["prompt_tokens"] += prompt_tokens
-            accounting["completion_tokens"] += completion_tokens
+            if accounting["prompt_tokens"] is not None and prompt_tokens is not None:
+                accounting["prompt_tokens"] += prompt_tokens
+            else:
+                accounting["prompt_tokens"] = None
+            if accounting["completion_tokens"] is not None and completion_tokens is not None:
+                accounting["completion_tokens"] += completion_tokens
+            else:
+                accounting["completion_tokens"] = None
             accounting["total_tokens"] += total_tokens
             accounting["request_count"] += 1
             if accounting["total_tokens"] >= token_budget:
