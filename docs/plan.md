@@ -91,13 +91,16 @@
 
 ### Task 6: Финальный путь к отправке
 
-**Files:** Create `src/avito_rank/finalize.py`, `tests/test_finalize.py`, `scripts/finalize.ps1`.
+**Files:** Create `src/avito_rank/finalize.py`, `tests/test_finalize.py`, `scripts/finalize.ps1`, `scripts/setup.ps1`; update `README.md` and, if the packer needs to run inside the project image, `Dockerfile`.
 
 **Interfaces:** `finalize_predictions(template_path: pathlib.Path, predictions_path: pathlib.Path, output_path: pathlib.Path) -> pathlib.Path` validates all pairs and writes `search_id,item_id,score` in template order. The CLI has optional `--pack-output` to invoke the original packer.
+
+`scripts/setup.ps1` gives a reproducible Docker-only path from the supplied raw folder to `data/prepared/manifest.json` and the public RD-Agent bundle. It must not alter the raw archives, expose private labels to the agent service, or rely on Windows Python. The README documents setup, smoke, and finalization commands for a fresh checkout.
 
 - [ ] Write tests using a small template with missing, duplicate, non-finite and valid predictions.
 - [ ] Run tests and confirm failure.
 - [ ] Implement finalizer and CLI; integrate the copied original packer.
+- [ ] Run setup through Docker from a fresh output directory, and document the source-data prerequisite.
 - [ ] Run focused tests and a full-size format check with a pctr-derived test score file.
 - [ ] Commit this task.
 
