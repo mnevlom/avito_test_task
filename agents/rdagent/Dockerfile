@@ -10,12 +10,13 @@ ENV CONDA_DIR=/opt/conda \
     PYTHONUNBUFFERED=1
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl bzip2 \
+    && apt-get install -y --no-install-recommends ca-certificates curl bzip2 strace \
     && rm -rf /var/lib/apt/lists/* \
     && curl -fsSL "https://github.com/conda-forge/miniforge/releases/download/${MINIFORGE_VERSION}/Miniforge3-${MINIFORGE_VERSION}-Linux-x86_64.sh" -o /tmp/miniforge.sh \
     && bash /tmp/miniforge.sh -b -p "${CONDA_DIR}" \
     && rm /tmp/miniforge.sh \
     && conda install -y -n base python=3.11 pip=25.2 \
+    && conda create -y -n kaggle python=3.11 pip=25.2 coverage=7.6.1 pandas=2.2.3 numpy=2.2.6 scikit-learn=1.6.1 pyarrow=23.0.1 \
     && conda clean -afy \
     && python -m pip install "rdagent==${RDAGENT_VERSION}" \
     && python -c "import rdagent; from rdagent.scenarios.data_science.scen import DataScienceScen"

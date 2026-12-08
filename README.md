@@ -48,3 +48,9 @@ public bundle and `runs/agent`, and has no Docker socket. The grader alone
 mounts `data/prepared/private/dev_labels.parquet` and writable `runs/grader`.
 `data/raw`, the private label directory, and `runs/grader` are excluded from
 the agent image/build context and are never mounted into the agent service.
+`DS_SAMPLE_DATA_BY_LLM=True` makes RD-Agent 1.0.0 use the complete competition
+folder as its debug path instead of writing a reduced `sample/` copy. This
+preserves the read-only bundle mount and uses full-size data during debugging.
+The Compose service also sets `ENABLE_CACHE=False` to prevent stale cached
+runtime checks from surviving image rebuilds; RD-Agent's local command cache is
+therefore disabled for the service.

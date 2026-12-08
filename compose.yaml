@@ -77,7 +77,8 @@ services:
       DS_LOCAL_DATA_PATH: /data/bundle
       DS_CODER_ON_WHOLE_PIPELINE: "True"
       DS_IF_USING_MLE_DATA: "False"
-      DS_SAMPLE_DATA_BY_LLM: "False"
+      DS_SAMPLE_DATA_BY_LLM: "True"
+      ENABLE_CACHE: "False"
       AVITO_GRADER_URL: http://grader:8000/score
       CHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-3-Ultra}
       EMBEDDING_MODEL: ${GIGACHAT_EMBEDDING_MODEL:-EmbeddingsGigaR}

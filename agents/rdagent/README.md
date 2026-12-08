@@ -12,7 +12,13 @@ Its working directory is that writable mount, so default relative `log/`
 artifacts are retained under host `runs/agent/log/`.
 `DS_LOCAL_DATA_PATH=/data/bundle` points at the directory containing the
 `avito-ranking` competition folder. `DS_SCEN` selects
-`DataScienceScen`; the run command is:
+`DataScienceScen`. `DS_SAMPLE_DATA_BY_LLM=True` makes this pinned RD-Agent
+version use the complete competition folder as its debug path and skip writing
+a reduced `sample/avito-ranking` copy. This keeps the public bundle read-only,
+at the cost of using full-size data during early debugging. Compose also sets
+`ENABLE_CACHE=False` so cached command results from an older image cannot mask
+runtime checks after a rebuild; this disables RD-Agent's local execution cache
+for this service. The run command is:
 
 ```powershell
 docker compose --profile agent --profile live run --rm rdagent rdagent data_science --competition avito-ranking --loop-n 1
