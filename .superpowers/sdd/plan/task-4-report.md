@@ -75,3 +75,32 @@ Only Task 4 files are included: the two grader/bundle modules, package-bundled
 RD-Agent eval helpers, `agents/rdagent` task files, the two test files,
 `pyproject.toml`, and this report. The generated full-size bundle remains in
 the ignored prepared-data directory. No raw archives were changed.
+
+## Fix round 1 — standalone Docker config
+
+Review found that the earlier full-suite run used a workspace bind mount, which
+made `configs/baseline.yaml` available to `evaluate_run()`. The standalone image
+did not contain this runtime config. Before the fix:
+
+```text
+$ docker run --rm avito-rank-task4
+.....F...F.............                                                  [100%]
+...
+FileNotFoundError: /usr/local/lib/python3.11/configs/baseline.yaml
+...
+2 failed, 21 passed in 1.16s
+```
+
+Root cause: the project image copied `pyproject.toml`, `src/`, and `tests/`, but
+not the small `configs/` directory that `evaluate_run()` reads. Added
+`COPY configs ./configs` to the project Dockerfile. After rebuilding, ran the
+full suite in the image with no bind mount:
+
+```text
+$ docker run --rm avito-rank-task4
+.......................                                                  [100%]
+23 passed in 1.13s
+```
+
+This verifies both the existing experiment artifact test and the grader `/score`
+path in the standalone image.
