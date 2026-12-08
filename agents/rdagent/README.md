@@ -8,8 +8,9 @@ image.
 
 Compose gives RD-Agent a read-only mount of `data/prepared/rdagent_bundle`
 at `/data/bundle` and its own writable host directory at `/workspace/runs`.
-Its working directory is that writable mount, so default relative `log/`
-artifacts are retained under host `runs/agent/log/`.
+The launcher binds a new `runs/agent/<run-id>` directory for each run. Its
+working directory is that writable mount, so default relative `log/` artifacts
+are retained under that run directory.
 `DS_LOCAL_DATA_PATH=/data/bundle` points at the directory containing the
 `avito-ranking` competition folder. `DS_SCEN` selects
 `DataScienceScen`. `DS_SAMPLE_DATA_BY_LLM=True` makes this pinned RD-Agent
@@ -18,18 +19,20 @@ a reduced `sample/avito-ranking` copy. This keeps the public bundle read-only,
 at the cost of using full-size data during early debugging. Compose also sets
 `ENABLE_CACHE=False` so cached command results from an older image cannot mask
 runtime checks after a rebuild; this disables RD-Agent's local execution cache
-for this service. The run command is:
+for this service. The bounded launcher is:
 
 ```powershell
-docker compose --profile agent --profile live run --rm rdagent rdagent data_science --competition avito-ranking --loop-n 1
+./scripts/run-agent.ps1 -RunSeconds 25200 -TokenBudget 15000000
 ```
 
-The run's working directory is `/workspace/runs`, mounted from host
-`runs/agent`, so default `log/` output stays under `runs/agent/log/`. Its scoring adapter
+The image command lets the RD-Agent loop continue until the runner's time or
+token limit, or until RD-Agent exits. The run's working directory is
+`/workspace/runs`, so default `log/` output stays on the host. Its scoring adapter
 posts predictions to `http://grader:8000/score`; only the grader container can
 read day-3 labels and write `runs/grader`.
 
-Before a live run, configure `.env` and complete the separate limited-call
-checks for GigaChat chat, JSON output, tool calls, and embeddings. The no-key
+Before a live run, set `GIGACHAT_CREDENTIALS` in the shell or an ignored
+`.env` file and complete separate limited-call checks for GigaChat chat, JSON
+output, tool calls, and embeddings. The no-key
 smoke validates imports and the public `valid.py` CLI without running the
 RD-Agent loop or making an LLM request.

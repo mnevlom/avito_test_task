@@ -49,6 +49,7 @@ services:
       GIGACHAT_CREDENTIALS: ${GIGACHAT_CREDENTIALS:-}
       GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
       GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-3-Ultra}
+      GIGACHAT_BASE_URL: https://api.giga.chat/v1
     ports:
       - "127.0.0.1:8090:8090"
     healthcheck:
@@ -102,7 +103,7 @@ services:
         target: /data/bundle
         read_only: true
       - type: bind
-        source: ./runs/agent
+        source: ${AVITO_AGENT_HOST_RUN_DIR:-./runs/agent}
         target: /workspace/runs
     mem_limit: 10g
     cpus: 4.0

@@ -67,33 +67,40 @@ query `http://127.0.0.1:8000/health`.
 
 ## Live GigaChat checks
 
-Copy `.env.example` to `.env`, then set the GigaChat credentials and a random
-local `GPT2GIGA_API_KEY`. `.env` is ignored by Git. GigaChat credentials stay
-in the Gpt2Giga service. The bounded runner uses the local API key only for its
-accounting proxy; RD-Agent receives a separate random per-run key and runs
-under a separate UID, without `GPT2GIGA_API_KEY` in its environment.
+Supply `GIGACHAT_CREDENTIALS` through the shell environment, or through an
+ignored `.env` file. The launcher generates a fresh random local
+`GPT2GIGA_API_KEY` on each run. GigaChat credentials stay in the Gpt2Giga
+service. The bounded runner uses the local API key only for its accounting
+proxy; RD-Agent receives a separate random per-run key and runs under a
+separate UID, without `GPT2GIGA_API_KEY` in its environment.
 
 Before a real run, make separate limited calls to verify chat, JSON output,
 tool calls, and embeddings against the selected GigaChat quota. The Compose
 agent uses `GigaChat-3-Ultra` and `EmbeddingsGigaR` by default, and calls the
 grader over the private Compose network. Start the authenticated upstream
-gateway with:
+gateway before a long unattended run. The following check resolves Compose,
+the prepared inputs, credential presence, and the two limits without starting
+services or calling GigaChat:
 
 ```powershell
-docker compose --profile live up -d gpt2giga
+$env:GIGACHAT_CREDENTIALS = Read-Host 'Authorization Key' -MaskInput
+$env:GIGACHAT_MODEL = 'GigaChat-3-Ultra'
+./scripts/run-agent.ps1 -RunSeconds 25200 -TokenBudget 15000000 -CheckOnly
 ```
 
-Start one bounded iteration with:
+After the separate limited provider checks, start the bounded search with:
 
 ```powershell
-./scripts/run-agent.ps1
+./scripts/run-agent.ps1 -RunSeconds 25200 -TokenBudget 15000000
 ```
 
 The Docker image default command also invokes the bounded runner, so running
-the Compose service cannot skip these controls. Set positive
-`AVITO_RUN_SECONDS` and `AVITO_TOKEN_BUDGET` values explicitly in `.env`; there
-are no run-limit defaults, and the runner fails before starting its gateway
-when either value is missing or invalid. On wall-time expiry it terminates the
+the Compose service uses the same controls. Set positive `AVITO_RUN_SECONDS`
+and `AVITO_TOKEN_BUDGET` values explicitly through the command parameters or
+the environment; there are no run-limit defaults. The launcher creates a
+separate host directory for each run and captures its console output. The
+agent loop has no one-iteration cap; it may still finish early on an error or
+exhausted quota. On wall-time expiry the runner terminates the
 RD-Agent process group, with a five-second grace before forced kill. The runner serializes
 chat and embedding requests, rejects streaming, caps each request body at
 32,768 bytes and each chat completion at 2,048 tokens, and blocks further
@@ -104,11 +111,18 @@ but provider-side prompt transformations mean the exact token overshoot
 cannot be guaranteed. If the provider omits valid usage, the gateway fails
 closed and the run record marks accounting incomplete.
 
-Each run writes an ignored `runs/agent/agent-usage-<run-id>.json` artifact
-with duration, configured limits, actual reported prompt/completion/total
-tokens, request count, exit code, and termination reason. The agent container
-uses the documented Conda coder mode, receives only the public bundle and
-`runs/agent`, and has no Docker socket. The grader alone mounts
+Each run writes ignored artifacts under `runs/agent/<run-id>/`: `launch.json`
+with the code revision, data-manifest hash, limits and model names;
+`console.log`; `agent-usage-*.json` with duration, reported token usage,
+request count, exit code and termination reason; RD-Agent's `log/` trace; and
+a best-effort readable `summary/` export of the selected experiment's source
+and results. An incomplete run may have no selected experiment; the summary
+must report that state rather than present a model as finished. Successful
+grader calls also write private evaluation artifacts under `runs/grader/`.
+These are day-3 development evaluations, not a final test submission.
+
+The agent container uses the documented Conda coder mode, receives only the
+public bundle and its run directory, and has no Docker socket. The grader alone mounts
 `data/prepared/private/dev_labels.parquet` and writable `runs/grader`.
 `data/raw`, the private label directory, and `runs/grader` are excluded from
 the agent image/build context and are never mounted into the agent service.

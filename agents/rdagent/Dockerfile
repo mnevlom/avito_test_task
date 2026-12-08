@@ -34,4 +34,4 @@ RUN python -m pip install --no-deps . \
 COPY scripts/bounded_smoke.py /workspace/bounded_smoke.py
 
 WORKDIR /workspace
-CMD ["python", "-m", "avito_rank.agent_runner", "--", "rdagent", "data_science", "--competition", "avito-ranking", "--loop-n", "1"]
+CMD ["python", "-m", "avito_rank.agent_runner", "--", "rdagent", "data_science", "--competition", "avito-ranking"]
