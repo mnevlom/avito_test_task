@@ -83,7 +83,7 @@
 
 **Interfaces:** Compose services `project`, `grader`, `gpt2giga`, `rdagent`. The grader alone mounts `data/prepared/private/dev_labels.parquet` and a private writable `runs/grader`; the agent mounts only the materialized bundle and its own writable `runs/agent`, never `runs/grader`. Start with `DS_CODER_COSTEER_ENV_TYPE=conda` inside the agent container, no Docker socket mount. Use the pinned published `ghcr.io/ai-forever/gpt2giga:0.3.1` image, `GIGACHAT_MODEL=GigaChat-3-Ultra` and `GIGACHAT_SCOPE=GIGACHAT_API_PERS`; keep credentials in ignored `.env`. Pin a tested R&D-Agent version in the agent image. A no-credential smoke test checks Compose configuration, images, mounts, imports and grader health without invoking an LLM. Live chat/JSON/tool/embedding compatibility requires separate limited calls after credentials are provided.
 
-- [ ] Write a smoke script that fails if the agent mounts raw or private paths, imports fail or the grader is unreachable.
+- [ ] Write a smoke script that fails if the agent mounts raw or private paths, imports fail, the generated `valid.py` cannot validate `sample_submission.csv`, or the grader is unreachable.
 - [ ] Run the smoke script and confirm expected failure before wiring services.
 - [ ] Pin container dependencies; wire mounts, resource limits, secrets through environment and agent configuration.
 - [ ] Build and run the no-credential smoke test; document live GigaChat checks requiring credentials.
