@@ -67,7 +67,7 @@
 
 ### Task 4: Контейнеры и R&D-Agent adapter
 
-**Files:** Create `compose.yaml`, `.env.example`, `agents/rdagent/Dockerfile`, `agents/rdagent/description.md`, `agents/rdagent/README.md`, `scripts/smoke.ps1`, `tests/test_agent_bundle.py`; modify `src/avito_rank/experiment.py` only if a trusted grader adapter needs it. Keep the Task-1 `Dockerfile` as the test/project image.
+**Files:** Create `compose.yaml`, `.env.example`, `README.md`, `agents/rdagent/Dockerfile`, `agents/rdagent/description.md`, `agents/rdagent/README.md`, `scripts/smoke.ps1`, `tests/test_agent_bundle.py`; modify `src/avito_rank/experiment.py` only if a trusted grader adapter needs it. Keep the Task-1 `Dockerfile` as the test/project image and preserve the root `.dockerignore`.
 
 **Interfaces:** A Compose service runs the trusted project commands; separate services run Gpt2Giga and the R&D-Agent controller. First use `DS_CODER_COSTEER_ENV_TYPE=conda` inside the controller container, with no Docker socket mount. The adapter exposes public train and dev features; a trusted grading process calls `evaluate_run` from Task 3 and returns only feedback without exposing dev or holdout labels to generated code. The agent container must not mount `output_dir/private` or the original raw-data folder.
 

@@ -1,0 +1,15 @@
+.git
+.superpowers
+.venv
+.env
+.env.*
+DS Bootcamp Classic ML + LLM 27w1
+data/raw
+data/prepared
+data/private
+runs
+submissions
+__pycache__
+.pytest_cache
+.ruff_cache
+*.pyc
