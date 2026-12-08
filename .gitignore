@@ -1,0 +1,16 @@
+/DS Bootcamp Classic ML + LLM 27w1/
+/data/raw/
+/data/prepared/
+/data/private/
+/runs/
+/submissions/
+/.superpowers/
+/.venv/
+/.env
+/.env.*
+!/.env.example
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+*.egg-info/

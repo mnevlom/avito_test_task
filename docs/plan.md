@@ -1,0 +1,97 @@
+# Agentic AutoML Infrastructure Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Подготовить воспроизводимую локальную инфраструктуру экспериментов с R&D-Agent для ранжирования Авито.
+
+**Architecture:** Доверенный код владеет исходными данными, сплитами и точной метрикой; агент видит только разрешённый пакет и получает оценку через отдельный адаптер. Все зависимости запускаются в Docker Desktop Linux-контейнерах, а результаты сохраняются по запускам вне Git.
+
+**Tech Stack:** Python 3.11 в Docker, pytest, pandas/pyarrow, CatBoost или LightGBM для последующих контролей, R&D-Agent, Gpt2Giga, Docker Compose.
+
+**Spec:** `docs/design.md`
+
+## Global Constraints
+
+- Исходные архивы и `sample_submission.csv` в `DS Bootcamp Classic ML + LLM 27w1/` не изменять и не добавлять в Git.
+- Разработка в текущей папке, ветка `infra/agentic-automl`; не создавать отдельный WSL-дистрибутив и не полагаться на Windows Python.
+- Средний NDCG@10 считать только по выдачам с `target > 0`, с линейным gain и строковой развязкой равных `score` по `item_id`.
+- Дни 0–2 train, день 3 dev, день 4 holdout; метки holdout не доступны агенту до выбора решения.
+- Финальный CSV: ровно `search_id,item_id,score`, 979 632 пар из шаблона, конечные скоры.
+- Не хранить ключи API в Git, логах или артефактах агента.
+
+## Review Focus
+
+- Выдача без положительных меток не должна войти в среднее.
+- Равные скоры должны разрешаться строковым порядком `item_id`, включая числоподобные значения.
+- Повторяющаяся или отсутствующая пара в submission должна приводить к ошибке.
+- Строка с `NaN` или бесконечным `score` должна приводить к ошибке.
+- День 4 не должен попасть в пакет для итераций агента.
+
+---
+
+### Task 1: Метрика и контракт ответа
+
+**Files:** Create `src/avito_rank/metric.py`, `src/avito_rank/submission.py`, `tests/test_metric.py`, `tests/test_submission.py`, `pyproject.toml`; copy the original task description and packer to `docs/source/README.md` and `tools/pack_submission.py` without modifying originals.
+
+**Interfaces:** `mean_ndcg_at_10(frame: pandas.DataFrame) -> float` consumes `search_id,item_id,target,score`; `validate_submission(template: pandas.DataFrame, predictions: pandas.DataFrame) -> pandas.DataFrame` returns predictions aligned to template rows.
+
+- [ ] Write tests for exact DCG/IDCG, empty-positive groups, string tie-breaking, duplicate/missing pairs and non-finite scores.
+- [ ] Run tests and confirm they fail before implementation.
+- [ ] Implement the two interfaces and package metadata with Python 3.11 dependencies.
+- [ ] Run focused tests and confirm pass; copy source task files.
+- [ ] Commit this task.
+
+### Task 2: Воспроизводимая подготовка данных
+
+**Files:** Create `src/avito_rank/data.py`, `src/avito_rank/splits.py`, `tests/test_splits.py`, `configs/splits.yaml`.
+
+**Interfaces:** `prepare_data(source_dir: pathlib.Path, output_dir: pathlib.Path) -> dict[str, pathlib.Path]` reads raw files and writes prepared Parquet plus manifests; `split_train(frame: pandas.DataFrame) -> tuple[pandas.DataFrame, pandas.DataFrame, pandas.DataFrame]` returns train days 0–2, dev day 3, holdout day 4.
+
+- [ ] Write tests for complete search groups, day allocation, row/key counts and no day-4 labels in agent-visible output.
+- [ ] Run tests and confirm failure.
+- [ ] Implement streaming or bounded-memory preparation and manifest hashes.
+- [ ] Run focused tests; verify output counts against full raw data without editing it.
+- [ ] Commit this task.
+
+### Task 3: Контроли и воспроизводимый запуск
+
+**Files:** Create `src/avito_rank/baselines.py`, `src/avito_rank/experiment.py`, `tests/test_baselines.py`, `configs/baseline.yaml`.
+
+**Interfaces:** `pctr_baseline(frame: pandas.DataFrame) -> pandas.DataFrame` returns keys and score; `evaluate_run(predictions: pandas.DataFrame, answers: pandas.DataFrame, run_dir: pathlib.Path) -> float` verifies pairs, logs config/artifacts and calls the metric. A later model baseline may use the same interface.
+
+- [ ] Write tests for pctr scores, metric integration and run artifact metadata.
+- [ ] Run tests and confirm failure.
+- [ ] Implement pctr baseline and experiment registry; add a tabular baseline only after the control path is stable.
+- [ ] Run on the prepared day-3 split and record the first reference NDCG@10.
+- [ ] Commit this task.
+
+### Task 4: Контейнеры и R&D-Agent adapter
+
+**Files:** Create `Dockerfile`, `compose.yaml`, `.env.example`, `agents/rdagent/description.md`, `agents/rdagent/README.md`, `scripts/smoke.ps1`, `tests/test_agent_bundle.py`.
+
+**Interfaces:** A Compose service runs the trusted project commands; separate services run Gpt2Giga and the R&D-Agent controller. The adapter exposes public train and dev features and invokes the trusted evaluator without exposing dev or holdout labels to generated code.
+
+- [ ] Write bundle-isolation tests and a smoke check for imports, Docker access and paths.
+- [ ] Run tests and confirm failure.
+- [ ] Pin container dependencies; wire mounts, resource limits, secrets through environment and agent configuration.
+- [ ] Build and run the container smoke test; document any live GigaChat checks requiring credentials.
+- [ ] Commit this task.
+
+### Task 5: Финальный путь к отправке
+
+**Files:** Create `src/avito_rank/finalize.py`, `tests/test_finalize.py`, `scripts/finalize.ps1`.
+
+**Interfaces:** `finalize_predictions(template_path: pathlib.Path, predictions_path: pathlib.Path, output_path: pathlib.Path) -> pathlib.Path` validates all pairs, writes `search_id,item_id,score` in template order and invokes the original packer only when requested.
+
+- [ ] Write tests using a small template with missing, duplicate, non-finite and valid predictions.
+- [ ] Run tests and confirm failure.
+- [ ] Implement finalizer and CLI; integrate the copied original packer.
+- [ ] Run focused tests and a full-size format check with a pctr-derived test score file.
+- [ ] Commit this task.
+
+## Completion
+
+- [ ] Run all tests inside Docker and record results.
+- [ ] Review the complete branch against `docs/design.md` and this plan.
+- [ ] Confirm Git tracks only source, documentation and small configuration files.
+- [ ] Report what works locally and what awaits GigaChat credentials or a long agent run.
