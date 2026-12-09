@@ -58,7 +58,7 @@ def main() -> None:
         "input=['price ratio','pctr rank']).data; assert len(vectors)==2; "
         "import torch; assert torch.tensor(vectors[0].embedding).norm().item()>0.99; "
         "import subprocess; subprocess.run(['conda','run','-n','kaggle','python','-c', "
-        "'import pandas, pyarrow, coverage, lightgbm'], check=True, stdout=subprocess.DEVNULL)",
+        "'import pandas, pyarrow, coverage, lightgbm, xgboost'], check=True, stdout=subprocess.DEVNULL)",
     ]
     env = {
         "GPT2GIGA_API_KEY": "smoke-upstream-secret",
