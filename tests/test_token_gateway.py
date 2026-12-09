@@ -115,6 +115,31 @@ def test_missing_upstream_usage_fails_closed_and_marks_run_unaccountable() -> No
     assert "usage" in response.json()["detail"].lower()
     assert usage["termination_reason"] == "usage_unavailable"
     assert usage["accounting_complete"] is False
+    assert usage["last_upstream_status"] == 200
+    assert usage["last_upstream_content_type"].startswith("application/json")
+
+
+@pytest.mark.parametrize("status", [429, 500])
+def test_upstream_http_error_is_recorded_separately_from_missing_usage(status: int) -> None:
+    def upstream(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, json={"error": "provider rejected request"})
+
+    with build_client(upstream) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer client-secret"},
+            json={"model": "test", "messages": []},
+        )
+        usage = client.get("/usage").json()
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == f"upstream HTTP {status}"
+    assert usage["termination_reason"] == "upstream_error"
+    assert usage["accounting_complete"] is False
+    assert usage["last_upstream_status"] == status
+    assert usage["last_upstream_content_type"].startswith("application/json")
+    assert usage["total_tokens"] == 0
+    assert "provider rejected request" not in json.dumps(usage)
 
 
 @pytest.mark.parametrize(

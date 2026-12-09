@@ -90,19 +90,27 @@ limits without starting services or calling GigaChat:
 ```powershell
 $env:GIGACHAT_CREDENTIALS = Read-Host 'Authorization Key' -MaskInput
 $env:GIGACHAT_MODEL = 'GigaChat-3-Ultra'
-./scripts/run-agent.ps1 -RunSeconds 25200 -TokenBudget 15000000 -CheckOnly
+./scripts/run-agent.ps1 -RunSeconds 10800 -TokenBudget 5000000 -CheckOnly
 ```
 
 After the separate limited provider checks, start the bounded search with:
 
 ```powershell
-./scripts/run-agent.ps1 -RunSeconds 25200 -TokenBudget 15000000
+./scripts/run-agent.ps1 -RunSeconds 10800 -TokenBudget 5000000
 ```
 
 The Docker image default command also invokes the bounded runner, so running
 the Compose service uses the same controls. Set positive `AVITO_RUN_SECONDS`
 and `AVITO_TOKEN_BUDGET` values explicitly through the command parameters or
-the environment; there are no run-limit defaults. The launcher creates a
+the environment; there are no run-limit defaults. RD-Agent code execution has
+`DS_DEBUG_TIMEOUT=3600` seconds per command for the next run; set
+`AVITO_CODE_TIMEOUT_SECONDS` to change it. This is separate from the
+three-hour overall run limit. The agent container is limited to 18 GiB RAM and
+12 CPU cores; Docker Desktop needs 24 GiB assigned to its WSL2 backend. On
+Windows, put `[wsl2]` and `memory=24GB` in `%USERPROFILE%\.wslconfig`, then
+restart WSL2/Docker Desktop before the run. The launcher checks that Docker
+exposes at least 23 GiB after accounting for WSL2 overhead.
+The launcher creates a
 separate host directory for each run and captures its console output. The
 agent loop has no iteration cap unless `-LoopCount N` is specified; it may
 still finish early on an error or exhausted quota. On wall-time expiry the
@@ -121,16 +129,25 @@ closed and the run record marks accounting incomplete.
 
 Each run writes ignored artifacts under `runs/agent/<run-id>/`: `launch.json`
 with the code revision, data-manifest hash, limits and model names;
-`console.log`; `agent-usage-*.json` with duration, reported token usage,
-request count, exit code and termination reason; RD-Agent's `log/` trace; and
+`console.log`; redacted `services.log` with the Gpt2Giga and grader diagnostics;
+`agent-usage-*.json` with duration, reported token usage,
+request count, exit code, termination reason and last upstream HTTP status;
+RD-Agent's `log/` trace; and
 a best-effort readable `summary/` export of the selected experiment's source
-and results. An incomplete run may have no selected experiment; the summary
+and agent-reported results. That exported score is explicitly unverified.
+`grader_verification.json` separately reports successful private grader calls
+and their best score; it does not assert that the exported pipeline produced
+that score. An incomplete run may have no selected experiment; the summary
 must report that state rather than present a model as finished. Successful
-grader calls also write private evaluation artifacts under `runs/grader/`.
+grader calls also write private evaluation artifacts under
+`runs/grader/<run-id>/`.
 These are day-3 development evaluations, not a final test submission.
 
 The agent container uses the documented Conda coder mode, receives only the
-public bundle and its run directory, and has no Docker socket. The grader alone mounts
+public bundle and its run directory, and has no Docker socket. The public bundle
+includes the exact `metric.py` function for local NDCG calculation; the
+launcher refreshes it and the task description before each run and records
+their hashes. The grader alone mounts
 `data/prepared/private/dev_labels.parquet` and writable `runs/grader`.
 `data/raw`, the private label directory, and `runs/grader` are excluded from
 the agent image/build context and are never mounted into the agent service.

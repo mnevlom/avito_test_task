@@ -57,6 +57,8 @@ def test_exports_sota_score_history_and_only_allowlisted_pipeline_files(tmp_path
     assert MemoryStorage.tags_read == ["trace", "SOTA experiment"]
     assert summary["status"] == "complete"
     assert summary["score"] == {"ensemble": 0.81}
+    assert summary["score_source"] == "rdagent_trace"
+    assert summary["score_verified"] is False
     assert summary["history"] == [
         {"iteration": 1, "score": {"ensemble": 0.77}, "decision": False},
         {"iteration": 2, "score": {"ensemble": 0.81}, "decision": True},
@@ -81,6 +83,8 @@ def test_records_partial_status_and_missing_fields_when_run_has_no_sota(tmp_path
     summary = export_run(tmp_path, tmp_path / "summary", storage_factory=MemoryStorage)
 
     assert summary["status"] == "partial"
+    assert summary["score_source"] is None
+    assert summary["score_verified"] is False
     assert summary["missing"] == ["best_experiment", "pipeline_files", "score", "history"]
     assert summary["history"] == []
     assert not list((tmp_path / "summary" / "artifacts").rglob("*"))

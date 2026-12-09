@@ -27,7 +27,7 @@ services:
         target: /private/dev_labels.parquet
         read_only: true
       - type: bind
-        source: ./runs/grader
+        source: ${AVITO_GRADER_HOST_RUN_DIR:-./runs/grader}
         target: /private-runs
     ports:
       - "127.0.0.1:8000:8000"
@@ -86,6 +86,7 @@ services:
       DS_CODER_ON_WHOLE_PIPELINE: "True"
       DS_IF_USING_MLE_DATA: "False"
       DS_SAMPLE_DATA_BY_LLM: "True"
+      DS_DEBUG_TIMEOUT: ${AVITO_CODE_TIMEOUT_SECONDS:-3600}
       ENABLE_CACHE: "False"
       AVITO_GRADER_URL: http://grader:8000/score
       AVITO_UPSTREAM_API_BASE: http://gpt2giga:8090/v1
@@ -114,5 +115,5 @@ services:
       - type: bind
         source: ${AVITO_AGENT_HOST_RUN_DIR:-./runs/agent}
         target: /workspace/runs
-    mem_limit: 10g
-    cpus: 4.0
+    mem_limit: 18g
+    cpus: 12.0

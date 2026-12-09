@@ -10,6 +10,23 @@
 
 **Spec:** `docs/design.md`
 
+## Next experiment: approved resource envelope (2026-12-09)
+
+- Outer wall time: 3 hours (10,800 seconds); GigaChat token budget: 5,000,000
+  provider-reported tokens. Both values are passed explicitly at launch.
+- RD-Agent code execution timeout: 60 minutes per command. This is separate
+  from the outer three-hour run limit.
+- Docker Desktop WSL2 RAM ceiling: 24 GiB; agent container: 18 GiB and 12 CPU.
+  Apply the WSL2 memory setting only after the short GPU benchmark completes.
+- RTX 4070 Laptop 8 GiB: compare identical XGBoost training on CPU and GPU.
+  Enable GPU for the next run only if the representative benchmark fits and
+  improves elapsed training time.
+- Before starting, verify the prepared task description, accounting diagnostics,
+  per-run grader evidence, redacted support logs, Docker memory, and full tests.
+  A local RD-Agent score alone is not a verified NDCG result.
+- See `docs/incident-2026-12-09.md` for the failed 40-minute run and leakage
+  audit. Inspect the next candidate's source for leakage before accepting it.
+
 ## Global Constraints
 
 - Исходные архивы и `sample_submission.csv` в `DS Bootcamp Classic ML + LLM 27w1/` не изменять и не добавлять в Git.

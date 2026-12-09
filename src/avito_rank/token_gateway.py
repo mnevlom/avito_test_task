@@ -114,6 +114,9 @@ def create_app(
         "local_embedding_texts": 0,
         "termination_reason": None,
         "accounting_complete": True,
+        "last_upstream_status": None,
+        "last_upstream_content_type": None,
+        "last_upstream_error_type": None,
     }
     app.state.request_lock = asyncio.Lock()
 
@@ -234,9 +237,20 @@ def create_app(
             except httpx.HTTPError as exc:
                 accounting["termination_reason"] = "upstream_error"
                 accounting["accounting_complete"] = False
+                accounting["last_upstream_error_type"] = type(exc).__name__
                 raise HTTPException(status_code=502, detail="upstream request failed") from exc
 
-            if "text/event-stream" in upstream_response.headers.get("content-type", "").lower():
+            content_type = upstream_response.headers.get("content-type", "").lower()
+            accounting["last_upstream_status"] = upstream_response.status_code
+            accounting["last_upstream_content_type"] = content_type
+            if upstream_response.status_code >= 400:
+                accounting["termination_reason"] = "upstream_error"
+                accounting["accounting_complete"] = False
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"upstream HTTP {upstream_response.status_code}",
+                )
+            if "text/event-stream" in content_type:
                 accounting["termination_reason"] = "usage_unavailable"
                 accounting["accounting_complete"] = False
                 raise HTTPException(status_code=502, detail="streaming upstream response cannot be accounted")

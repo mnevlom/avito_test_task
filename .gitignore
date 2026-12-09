@@ -6,6 +6,7 @@
 /submissions/
 /.superpowers/
 /.venv/
+/.gigatool/
 /.env
 /.env.*
 !/.env.example

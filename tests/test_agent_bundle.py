@@ -1,4 +1,5 @@
 from pathlib import Path
+from importlib.resources import files
 import json
 import os
 import subprocess
@@ -48,8 +49,45 @@ def test_bundle_has_rd_agent_layout_and_preserves_day_three_keys(tmp_path: Path)
         {"search_id": "s3", "item_id": "i2", "score": 0},
     ]
     assert (task / "description.md").is_file()
+    assert (task / "metric.py").read_bytes() == files("avito_rank").joinpath("metric.py").read_bytes()
     assert (bundle / "eval" / "avito-ranking" / "grade.py").is_file()
     assert (bundle / "eval" / "avito-ranking" / "valid.py").is_file()
+
+
+def test_generated_description_requires_leakage_safe_validation_and_private_grading(
+    tmp_path: Path,
+) -> None:
+    prepared = tmp_path / "prepared"
+    (prepared / "public").mkdir(parents=True)
+    pd.DataFrame(
+        {"search_id": ["s0"], "item_id": ["i0"], "day": [0], "target": [1]}
+    ).to_parquet(prepared / "public" / "train.parquet", index=False)
+    pd.DataFrame(
+        {"search_id": ["s3"], "item_id": ["i3"], "day": [3]}
+    ).to_parquet(prepared / "public" / "dev.parquet", index=False)
+
+    bundle = build_agent_bundle(prepared, tmp_path / "bundle")
+    description = (bundle / "avito-ranking" / "description.md").read_text(encoding="utf-8")
+
+    for requirement in (
+        "days 0–1",
+        "day 2",
+        "mean NDCG@10",
+        "linear target gain",
+        "ascending string representation of `item_id`",
+        "fold-local",
+        "out-of-fold",
+        "group-aware",
+        "keep all rows for a `search_id` together",
+        "target values are 0, 1, and 3",
+        "contacts have weight 3",
+        "calibration",
+        "private grader",
+        "self-reported scores",
+        "placeholder scores",
+        "first complete, validated candidate",
+    ):
+        assert requirement in description
 
 
 def test_bundle_contains_no_private_files_or_dev_labels(tmp_path: Path) -> None:

@@ -191,7 +191,7 @@ def _write_readme(output: Path, summary: dict[str, Any]) -> None:
         f"Storage: `{summary['storage_path']}`",
         f"Best experiment source: `{summary['best_experiment_source']}`",
         "",
-        "## Score",
+        "## RD-Agent reported score (unverified)",
         "",
         "```json",
         json.dumps(summary["score"], ensure_ascii=False, indent=2, allow_nan=False),
@@ -299,6 +299,8 @@ def export_run(
         if isinstance(_get(best_message, "timestamp"), datetime)
         else None,
         "score": score,
+        "score_source": "rdagent_trace" if score is not None else None,
+        "score_verified": False,
         "history": history,
         "artifacts": artifacts,
         "omitted_artifacts": omitted_artifacts,
