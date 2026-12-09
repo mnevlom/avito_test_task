@@ -2,6 +2,7 @@
 param(
     [long]$RunSeconds,
     [long]$TokenBudget,
+    [long]$LoopCount,
     [switch]$CheckOnly
 )
 
@@ -19,6 +20,14 @@ try {
     }
     if ($PSBoundParameters.ContainsKey('TokenBudget')) {
         $env:AVITO_TOKEN_BUDGET = [string]$TokenBudget
+    }
+    if ($PSBoundParameters.ContainsKey('LoopCount') -and $LoopCount -le 0) {
+        throw 'LoopCount must be a positive integer.'
+    }
+    $agentCommand = @('python', '-m', 'avito_rank.agent_runner', '--',
+        'rdagent', 'data_science', '--competition', 'avito-ranking')
+    if ($PSBoundParameters.ContainsKey('LoopCount')) {
+        $agentCommand += @('--loop-n', [string]$LoopCount)
     }
     # This key protects the local Gpt2Giga service. The provider credential is
     # supplied separately and is never written to a repository file.
@@ -78,7 +87,7 @@ try {
         token_limit = [long]$config.services.rdagent.environment.AVITO_TOKEN_BUDGET
         chat_model = [string]$config.services.rdagent.environment.CHAT_MODEL
         embedding_model = [string]$config.services.rdagent.environment.EMBEDDING_MODEL
-        agent_command = 'rdagent data_science --competition avito-ranking'
+        agent_command = ($agentCommand -join ' ')
     } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $runDir 'launch.json') -Encoding utf8
 
     $imageBuilt = $false
@@ -98,7 +107,7 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "Supporting services failed to start with exit code $LASTEXITCODE"
         }
-        & docker compose --profile agent --profile live run --rm --no-deps rdagent 2>&1 |
+        & docker compose --profile agent --profile live run --rm --no-deps rdagent @agentCommand 2>&1 |
             Tee-Object -FilePath $consoleLog -Append
         $agentExitCode = $LASTEXITCODE
     } finally {
