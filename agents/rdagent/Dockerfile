@@ -30,6 +30,9 @@ RUN apt-get update \
     && /usr/sbin/groupadd --gid 10001 agent \
     && /usr/sbin/useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin agent
 
+RUN /opt/conda/envs/kaggle/bin/python -m pip install --no-deps lightgbm==4.6.0 \
+    && /opt/conda/envs/kaggle/bin/python -c "import lightgbm; assert lightgbm.__version__ == '4.6.0'"
+
 COPY pyproject.toml .
 COPY src ./src
 RUN python -m pip install --no-deps . \
