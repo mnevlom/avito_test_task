@@ -298,6 +298,45 @@ def test_agent_code_prompt_larger_than_old_limit_reaches_upstream() -> None:
     assert received[0]["max_tokens"] == 8_192
 
 
+def test_pre_request_reserve_blocks_before_a_large_provider_call() -> None:
+    calls = 0
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json={"choices": [], "usage": {"total_tokens": 1}})
+
+    app = create_app(
+        upstream_base_url="http://upstream/v1",
+        client_api_key="client-secret",
+        upstream_api_key="local-secret",
+        token_budget=30_000,
+        max_request_bytes=262_144,
+        max_completion_tokens=8_192,
+        pre_request_reserve=True,
+        client=httpx.AsyncClient(transport=httpx.MockTransport(upstream)),
+    )
+    with TestClient(app) as client:
+        small = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer client-secret"},
+            json={"model": "GigaChat-3-Ultra", "messages": [{"role": "user", "content": "ok"}]},
+        )
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer client-secret"},
+            json={"model": "GigaChat-3-Ultra", "messages": [{"role": "user", "content": "x" * 10_000}]},
+        )
+        usage = client.get("/usage").json()
+
+    assert small.status_code == 200
+    assert response.status_code == 429
+    assert calls == 1
+    assert usage["total_tokens"] == 1
+    assert usage["termination_reason"] == "token_budget_limit"
+    assert usage["accounting_complete"] is True
+
+
 def test_serializes_parallel_requests_before_checking_cumulative_budget() -> None:
     calls = 0
     call_lock = threading.Lock()

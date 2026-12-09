@@ -84,6 +84,7 @@ def create_app(
     max_request_bytes: int,
     max_completion_tokens: int,
     local_embeddings: bool = False,
+    pre_request_reserve: bool = False,
     client: httpx.AsyncClient | None = None,
 ) -> FastAPI:
     if min(token_budget, max_request_bytes, max_completion_tokens) <= 0:
@@ -202,6 +203,9 @@ def create_app(
                     )
                 payload[key] = min(requested, max_completion_tokens)
             body = json.dumps(payload, separators=(",", ":")).encode()
+            requested_completion_tokens = max(payload[key] for key in token_keys)
+        else:
+            requested_completion_tokens = 0
 
         async with app.state.request_lock:
             accounting = app.state.accounting
@@ -210,6 +214,14 @@ def create_app(
             if accounting["total_tokens"] >= token_budget:
                 accounting["termination_reason"] = "token_budget_limit"
                 raise HTTPException(status_code=429, detail="run token budget is exhausted")
+            if pre_request_reserve:
+                # Byte size plus a provider-side overhead allowance is a
+                # conservative preflight guard; actual usage is still counted
+                # from the provider response after each request.
+                reserve = len(body) + requested_completion_tokens + 16_384
+                if accounting["total_tokens"] + reserve > token_budget:
+                    accounting["termination_reason"] = "token_budget_limit"
+                    raise HTTPException(status_code=429, detail="run token budget reserve reached")
             try:
                 upstream_response = await app.state.upstream.post(
                     f"{app.state.base_url}/{endpoint}",
@@ -284,6 +296,9 @@ def main() -> None:
     local_embeddings_value = os.environ.get("AVITO_LOCAL_EMBEDDINGS", "false").strip().lower()
     if local_embeddings_value not in {"true", "false"}:
         raise RuntimeError("AVITO_LOCAL_EMBEDDINGS must be true or false")
+    reserve_value = os.environ.get("AVITO_PRE_REQUEST_RESERVE", "false").strip().lower()
+    if reserve_value not in {"true", "false"}:
+        raise RuntimeError("AVITO_PRE_REQUEST_RESERVE must be true or false")
     if not token_budget_value:
         raise RuntimeError("AVITO_TOKEN_BUDGET must be set explicitly")
     token_budget = int(token_budget_value)
@@ -302,6 +317,7 @@ def main() -> None:
             max_request_bytes=max_request_bytes,
             max_completion_tokens=max_completion_tokens,
             local_embeddings=local_embeddings_value == "true",
+            pre_request_reserve=reserve_value == "true",
         ),
         host="127.0.0.1",
         port=8091,

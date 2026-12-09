@@ -113,8 +113,9 @@ streaming, caps each request body at
 requests when cumulative reported usage reaches the budget. A single request
 that began below the threshold can cross it; that one request is the maximum
 overshoot opportunity. Its input and requested output are bounded as above,
-but provider-side prompt transformations mean the exact token overshoot
-cannot be guaranteed. The `/usage` record separates local embedding requests
+and a pre-request reserve blocks calls that may exceed the remaining budget.
+Provider-side prompt transformations mean the exact token overshoot cannot be
+guaranteed. The `/usage` record separates local embedding requests
 from provider token usage. If the provider omits valid usage, the gateway fails
 closed and the run record marks accounting incomplete.
 

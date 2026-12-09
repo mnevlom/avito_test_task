@@ -65,7 +65,8 @@ try {
     }
     if ($agent.environment.CHAT_MODEL -notmatch '^openai/' -or
         $agent.environment.EMBEDDING_MODEL -ne 'openai/local-hypothesis-v1' -or
-        $agent.environment.AVITO_LOCAL_EMBEDDINGS -ne 'true') {
+        $agent.environment.AVITO_LOCAL_EMBEDDINGS -ne 'true' -or
+        $agent.environment.AVITO_PRE_REQUEST_RESERVE -ne 'true') {
         throw 'LiteLLM must route chat and local embeddings through the OpenAI-compatible accounting gateway.'
     }
     foreach ($limitName in @('AVITO_RUN_SECONDS', 'AVITO_TOKEN_BUDGET')) {

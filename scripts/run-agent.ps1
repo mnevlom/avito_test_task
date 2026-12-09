@@ -87,6 +87,7 @@ try {
         token_limit = [long]$config.services.rdagent.environment.AVITO_TOKEN_BUDGET
         max_request_bytes = [long]$config.services.rdagent.environment.AVITO_MAX_REQUEST_BYTES
         max_completion_tokens = [long]$config.services.rdagent.environment.AVITO_MAX_COMPLETION_TOKENS
+        pre_request_reserve = [string]$config.services.rdagent.environment.AVITO_PRE_REQUEST_RESERVE
         chat_model = [string]$config.services.rdagent.environment.CHAT_MODEL
         embedding_model = [string]$config.services.rdagent.environment.EMBEDDING_MODEL
         agent_command = ($agentCommand -join ' ')
