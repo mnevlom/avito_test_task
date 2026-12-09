@@ -13,6 +13,8 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 
+from avito_rank.local_embeddings import embed_texts
+
 
 def _usage_counts(payload: dict[str, Any]) -> tuple[int | None, int | None, int] | None:
     usage = payload.get("usage")
@@ -81,6 +83,7 @@ def create_app(
     token_budget: int,
     max_request_bytes: int,
     max_completion_tokens: int,
+    local_embeddings: bool = False,
     client: httpx.AsyncClient | None = None,
 ) -> FastAPI:
     if min(token_budget, max_request_bytes, max_completion_tokens) <= 0:
@@ -106,6 +109,8 @@ def create_app(
         "completion_tokens": 0,
         "total_tokens": 0,
         "request_count": 0,
+        "local_embedding_requests": 0,
+        "local_embedding_texts": 0,
         "termination_reason": None,
         "accounting_complete": True,
     }
@@ -148,6 +153,36 @@ def create_app(
             raise HTTPException(status_code=400, detail="request body must be JSON") from exc
         if not isinstance(payload, dict):
             raise HTTPException(status_code=400, detail="request body must be a JSON object")
+        if endpoint == "embeddings" and local_embeddings:
+            if payload.get("model") != "local-hypothesis-v1":
+                raise HTTPException(status_code=400, detail="unsupported local embedding model")
+            inputs = payload.get("input")
+            if isinstance(inputs, str):
+                texts = [inputs]
+            elif isinstance(inputs, list) and all(isinstance(item, str) for item in inputs):
+                texts = inputs
+            else:
+                raise HTTPException(status_code=400, detail="embedding input must be text or a list of texts")
+            if not texts or len(texts) > 128:
+                raise HTTPException(status_code=400, detail="embedding input count must be between 1 and 128")
+            async with app.state.request_lock:
+                accounting = app.state.accounting
+                if accounting["termination_reason"] is not None or accounting["total_tokens"] >= token_budget:
+                    accounting["termination_reason"] = "token_budget_limit"
+                    raise HTTPException(status_code=429, detail="run token budget is exhausted")
+                vectors = embed_texts(texts)
+                accounting["local_embedding_requests"] += 1
+                accounting["local_embedding_texts"] += len(texts)
+            result = {
+                "object": "list",
+                "data": [
+                    {"object": "embedding", "index": index, "embedding": vector}
+                    for index, vector in enumerate(vectors)
+                ],
+                "model": "local-hypothesis-v1",
+                "usage": {"prompt_tokens": 0, "total_tokens": 0},
+            }
+            return Response(content=json.dumps(result), media_type="application/json")
         if endpoint == "chat/completions":
             if payload.get("stream"):
                 raise HTTPException(status_code=400, detail="streaming is disabled for usage accounting")
@@ -246,6 +281,9 @@ def main() -> None:
     token_budget_value = os.environ.get("AVITO_TOKEN_BUDGET", "").strip()
     max_request_bytes = int(os.environ.get("AVITO_MAX_REQUEST_BYTES", "32768"))
     max_completion_tokens = int(os.environ.get("AVITO_MAX_COMPLETION_TOKENS", "2048"))
+    local_embeddings_value = os.environ.get("AVITO_LOCAL_EMBEDDINGS", "false").strip().lower()
+    if local_embeddings_value not in {"true", "false"}:
+        raise RuntimeError("AVITO_LOCAL_EMBEDDINGS must be true or false")
     if not token_budget_value:
         raise RuntimeError("AVITO_TOKEN_BUDGET must be set explicitly")
     token_budget = int(token_budget_value)
@@ -263,6 +301,7 @@ def main() -> None:
             token_budget=token_budget,
             max_request_bytes=max_request_bytes,
             max_completion_tokens=max_completion_tokens,
+            local_embeddings=local_embeddings_value == "true",
         ),
         host="127.0.0.1",
         port=8091,

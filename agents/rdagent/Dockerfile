@@ -21,6 +21,9 @@ RUN apt-get update \
     && python -m pip install "rdagent==${RDAGENT_VERSION}" \
     && python -c "import rdagent; from rdagent.scenarios.data_science.scen import DataScienceScen"
 
+RUN python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu \
+    && python -c "import torch; assert torch.__version__.startswith('2.5.1')"
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends passwd \
     && rm -rf /var/lib/apt/lists/* \

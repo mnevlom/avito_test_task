@@ -52,6 +52,11 @@ def main() -> None:
         "data=json.dumps({'model':'mock-model','messages':[{'role':'user','content':'hello'}]}).encode(), "
         "headers={'Authorization':'Bearer '+os.environ['OPENAI_API_KEY'],'Content-Type':'application/json'}); "
         "assert json.load(urllib.request.urlopen(request))['id']=='mock-response'; "
+        "from openai import OpenAI; client=OpenAI(base_url=os.environ['OPENAI_API_BASE'], "
+        "api_key=os.environ['OPENAI_API_KEY']); "
+        "vectors=client.embeddings.create(model='local-hypothesis-v1', "
+        "input=['price ratio','pctr rank']).data; assert len(vectors)==2; "
+        "import torch; assert torch.tensor(vectors[0].embedding).norm().item()>0.99; "
         "import subprocess; subprocess.run(['conda','run','-n','kaggle','python','-c', "
         "'import pandas, pyarrow, coverage'], check=True, stdout=subprocess.DEVNULL)",
     ]
@@ -62,6 +67,7 @@ def main() -> None:
         "AVITO_TOKEN_BUDGET": "10",
         "AVITO_MAX_REQUEST_BYTES": "32768",
         "AVITO_MAX_COMPLETION_TOKENS": "2048",
+        "AVITO_LOCAL_EMBEDDINGS": "true",
         "AVITO_RUN_ARTIFACT_DIR": str(run_root),
         "AVITO_AGENT_WORKDIR": str(run_root),
         "HOME": str(run_root / "home"),
@@ -79,6 +85,8 @@ def main() -> None:
     record = json.loads(records[-1].read_text(encoding="utf-8"))
     if record["termination_reason"] != "completed" or record["usage"]["total_tokens"] != 3:
         raise SystemExit("bounded runner smoke did not record expected mock usage")
+    if record["usage"]["local_embedding_requests"] != 1:
+        raise SystemExit("bounded runner smoke did not record local embeddings")
     if not (run_root / "home" / "bounded-smoke.txt").is_file():
         raise SystemExit("non-root agent could not write to its configured HOME")
     print("Bounded runner smoke passed against local mock upstream.")

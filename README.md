@@ -75,9 +75,11 @@ proxy; RD-Agent receives a separate random per-run key and runs under a
 separate UID, without `GPT2GIGA_API_KEY` in its environment.
 
 Before a real run, make separate limited calls to verify chat, JSON output,
-tool calls, and embeddings against the selected GigaChat quota. The Compose
-agent uses `GigaChat-3-Ultra` and `EmbeddingsGigaR` by default, and calls the
-grader over the private Compose network. Compose mounts the trusted root
+and tool calls against the selected GigaChat quota. The Compose agent uses
+`GigaChat-3-Ultra` for chat and a local deterministic word and character
+ngram vectorizer for comparing its own text hypotheses. These vectors are
+not advertisement features and do not call the GigaChat embeddings API.
+The agent calls the grader over the private Compose network. Compose mounts the trusted root
 documented in `certs/README.md` for verified TLS to GigaChat. Start the
 authenticated upstream gateway before a long unattended run. The following
 check resolves Compose, the prepared inputs, credential presence, and the two
@@ -103,14 +105,15 @@ separate host directory for each run and captures its console output. The
 agent loop has no iteration cap unless `-LoopCount N` is specified; it may
 still finish early on an error or exhausted quota. On wall-time expiry the
 runner terminates the RD-Agent process group, with a five-second grace before
-forced kill. The runner serializes
-chat and embedding requests, rejects streaming, caps each request body at
+forced kill. The runner serializes chat and local embedding requests, rejects
+streaming, caps each request body at
 32,768 bytes and each chat completion at 2,048 tokens, and blocks further
 requests when cumulative reported usage reaches the budget. A single request
 that began below the threshold can cross it; that one request is the maximum
 overshoot opportunity. Its input and requested output are bounded as above,
 but provider-side prompt transformations mean the exact token overshoot
-cannot be guaranteed. If the provider omits valid usage, the gateway fails
+cannot be guaranteed. The `/usage` record separates local embedding requests
+from provider token usage. If the provider omits valid usage, the gateway fails
 closed and the run record marks accounting incomplete.
 
 Each run writes ignored artifacts under `runs/agent/<run-id>/`: `launch.json`

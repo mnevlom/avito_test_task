@@ -1,6 +1,7 @@
 # RD-Agent container
 
-The image pins RD-Agent `1.0.0`, Miniforge `24.11.3-0`, and Python `3.11`.
+The image pins RD-Agent `1.0.0`, Miniforge `24.11.3-0`, Python `3.11`, and
+CPU PyTorch `2.5.1` for the agent's hypothesis selection step.
 It uses the supported `DS_CODER_COSTEER_ENV_TYPE=conda` execution mode and
 does not mount the Docker socket. The image imports the custom DataScience
 scenario during build; the smoke script repeats this check against the built
@@ -33,6 +34,7 @@ read day-3 labels and write `runs/grader`.
 
 Before a live run, set `GIGACHAT_CREDENTIALS` in the shell or an ignored
 `.env` file and complete separate limited-call checks for GigaChat chat, JSON
-output, tool calls, and embeddings. The no-key
+output, and tool calls. Hypothesis embeddings are produced locally from word
+and character ngrams, without a provider request. The no-key
 smoke validates imports and the public `valid.py` CLI without running the
 RD-Agent loop or making an LLM request.

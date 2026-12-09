@@ -67,6 +67,38 @@ def test_counts_chat_and_embedding_usage_and_refuses_after_budget_exhaustion() -
     assert usage["termination_reason"] == "token_budget_limit"
 
 
+def test_local_embeddings_stay_offline_and_do_not_spend_provider_tokens() -> None:
+    def upstream(request: httpx.Request) -> httpx.Response:
+        raise AssertionError(f"local embedding request reached provider: {request.url}")
+
+    app = create_app(
+        upstream_base_url="http://upstream/v1",
+        client_api_key="client-secret",
+        upstream_api_key="local-secret",
+        token_budget=20,
+        max_request_bytes=32_768,
+        max_completion_tokens=2_048,
+        local_embeddings=True,
+        client=httpx.AsyncClient(transport=httpx.MockTransport(upstream)),
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/embeddings",
+            headers={"Authorization": "Bearer client-secret"},
+            json={"model": "local-hypothesis-v1", "input": ["price ratio", "pctr rank"]},
+        )
+        usage = client.get("/usage").json()
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["model"] == "local-hypothesis-v1"
+    assert len(result["data"]) == 2
+    assert result["data"][0]["index"] == 0
+    assert usage["total_tokens"] == 0
+    assert usage["local_embedding_requests"] == 1
+    assert usage["local_embedding_texts"] == 2
+
+
 def test_missing_upstream_usage_fails_closed_and_marks_run_unaccountable() -> None:
     def upstream(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"choices": []})
