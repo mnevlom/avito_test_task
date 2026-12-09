@@ -21,6 +21,12 @@
 - RTX 4070 Laptop 8 GiB: compare identical XGBoost training on CPU and GPU.
   Enable GPU for the next run only if the representative benchmark fits and
   improves elapsed training time.
+  Result: XGBoost 3.2.0 on all 1,965,827 public train rows and 16 numeric
+  features used 415 MiB peak VRAM; ten trees took 4.572 seconds on CPU and
+  3.581 seconds on GPU. GPU access is enabled for the next run.
+- Discuss any subsequent changes to time, token budget, CPU, RAM, GPU access,
+  or resource connections with the user before applying them; these are
+  experiment-design decisions.
 - Before starting, verify the prepared task description, accounting diagnostics,
   per-run grader evidence, redacted support logs, Docker memory, and full tests.
   A local RD-Agent score alone is not a verified NDCG result.

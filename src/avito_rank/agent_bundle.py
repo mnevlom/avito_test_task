@@ -77,6 +77,9 @@ This task has millions of rows. Use vectorized or grouped operations and
 bounded model complexity so the complete training and prediction pipeline fits
 the available runtime. A debug-only `submission.csv` with placeholder scores
 for most rows is not a finished candidate. Produce scores for every day-3 row.
+The container exposes an NVIDIA GPU and XGBoost with CUDA support. When trying
+XGBoost, use `tree_method="hist", device="cuda"`; compare its exact validation
+NDCG and runtime with CPU alternatives such as LightGBM.
 
 ## Private evaluation
 

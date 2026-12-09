@@ -110,6 +110,11 @@ three-hour overall run limit. The agent container is limited to 18 GiB RAM and
 Windows, put `[wsl2]` and `memory=24GB` in `%USERPROFILE%\.wslconfig`, then
 restart WSL2/Docker Desktop before the run. The launcher checks that Docker
 exposes at least 23 GiB after accounting for WSL2 overhead.
+The agent container receives the NVIDIA GPU and has CUDA-capable XGBoost 3.2.0.
+A short same-parameter XGBRanker comparison on the 1,965,827-row public train
+used 415 MiB peak VRAM and took 3.581 seconds on GPU versus 4.572 seconds on
+CPU for ten trees. This confirms GPU access and fit for that benchmark; actual
+agent-generated candidates must still be checked in their own logs.
 The launcher creates a
 separate host directory for each run and captures its console output. The
 agent loop has no iteration cap unless `-LoopCount N` is specified; it may

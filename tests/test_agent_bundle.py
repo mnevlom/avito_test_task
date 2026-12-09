@@ -86,6 +86,7 @@ def test_generated_description_requires_leakage_safe_validation_and_private_grad
         "self-reported scores",
         "placeholder scores",
         "first complete, validated candidate",
+        "XGBoost with CUDA support",
     ):
         assert requirement in description
 

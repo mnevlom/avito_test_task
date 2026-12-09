@@ -78,6 +78,7 @@ services:
       context: .
       dockerfile: agents/rdagent/Dockerfile
     profiles: [agent]
+    gpus: all
     working_dir: /workspace/runs
     environment:
       DS_CODER_COSTEER_ENV_TYPE: conda

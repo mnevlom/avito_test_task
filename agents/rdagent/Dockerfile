@@ -33,8 +33,8 @@ RUN apt-get update \
 RUN /opt/conda/envs/kaggle/bin/python -m pip install --no-deps lightgbm==4.6.0 \
     && /opt/conda/envs/kaggle/bin/python -c "import lightgbm; assert lightgbm.__version__ == '4.6.0'"
 
-RUN /opt/conda/envs/kaggle/bin/python -m pip install --no-deps xgboost-cpu==3.1.3 \
-    && /opt/conda/envs/kaggle/bin/python -c "import xgboost; assert xgboost.__version__ == '3.1.3'"
+RUN /opt/conda/envs/kaggle/bin/python -m pip install --no-deps xgboost==3.2.0 \
+    && /opt/conda/envs/kaggle/bin/python -c "import xgboost; assert xgboost.__version__ == '3.2.0'; assert xgboost.build_info()['USE_CUDA']"
 
 COPY pyproject.toml .
 COPY src ./src
