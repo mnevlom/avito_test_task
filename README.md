@@ -79,6 +79,8 @@ and tool calls against the selected GigaChat quota. The Compose agent uses
 `GigaChat-3-Ultra` for chat and a local deterministic word and character
 ngram vectorizer for comparing its own text hypotheses. These vectors are
 not advertisement features and do not call the GigaChat embeddings API.
+RD-Agent model names include LiteLLM's `openai/` routing prefix; the gateway
+forwards the bare `GigaChat-3-Ultra` model name to Gpt2Giga.
 The agent calls the grader over the private Compose network. Compose mounts the trusted root
 documented in `certs/README.md` for verified TLS to GigaChat. Start the
 authenticated upstream gateway before a long unattended run. The following

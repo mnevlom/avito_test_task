@@ -63,6 +63,11 @@ try {
     if ($config.services.gpt2giga.environment.GPT2GIGA_ENABLE_API_KEY_AUTH -ne 'True') {
         throw 'Gpt2Giga must require its local API key so the agent cannot bypass the accounting gateway.'
     }
+    if ($agent.environment.CHAT_MODEL -notmatch '^openai/' -or
+        $agent.environment.EMBEDDING_MODEL -ne 'openai/local-hypothesis-v1' -or
+        $agent.environment.AVITO_LOCAL_EMBEDDINGS -ne 'true') {
+        throw 'LiteLLM must route chat and local embeddings through the OpenAI-compatible accounting gateway.'
+    }
     foreach ($limitName in @('AVITO_RUN_SECONDS', 'AVITO_TOKEN_BUDGET')) {
         $limitValue = [string]$agent.environment.$limitName
         if ($limitValue -and ($limitValue -notmatch '^\d+$' -or [long]$limitValue -le 0)) {

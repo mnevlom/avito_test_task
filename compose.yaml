@@ -96,9 +96,9 @@ services:
       AVITO_LOCAL_EMBEDDINGS: "true"
       AVITO_RUN_ARTIFACT_DIR: /workspace/runs
       GPT2GIGA_API_KEY: ${GPT2GIGA_API_KEY:-}
-      CHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-3-Ultra}
+      CHAT_MODEL: openai/${GIGACHAT_MODEL:-GigaChat-3-Ultra}
       CHAT_STREAM: "False"
-      EMBEDDING_MODEL: local-hypothesis-v1
+      EMBEDDING_MODEL: openai/local-hypothesis-v1
       HOME: /workspace/runs/home
     depends_on:
       grader:
