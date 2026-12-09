@@ -85,8 +85,8 @@ def run_agent(command: list[str], *, env: dict[str, str] | None = None) -> int:
         raise ValueError("AVITO_RUN_SECONDS and AVITO_TOKEN_BUDGET must be set explicitly")
     seconds = int(seconds_value)
     token_budget = int(token_budget_value)
-    request_bytes = int(environment.get("AVITO_MAX_REQUEST_BYTES", "32768"))
-    completion_tokens = int(environment.get("AVITO_MAX_COMPLETION_TOKENS", "2048"))
+    request_bytes = int(environment.get("AVITO_MAX_REQUEST_BYTES", "262144"))
+    completion_tokens = int(environment.get("AVITO_MAX_COMPLETION_TOKENS", "8192"))
     client_key = secrets.token_urlsafe(32)
     upstream_key = environment.get("GPT2GIGA_API_KEY", "")
     upstream_base_url = environment.get("AVITO_UPSTREAM_API_BASE", "")
@@ -200,6 +200,8 @@ def run_agent(command: list[str], *, env: dict[str, str] | None = None) -> int:
             "duration_seconds": round(duration, 3),
             "wall_time_limit_seconds": seconds,
             "token_limit": token_budget,
+        "max_request_bytes": request_bytes,
+        "max_completion_tokens": completion_tokens,
             "termination_reason": termination_reason,
             "agent_exit_code": exit_code,
             "command": command,

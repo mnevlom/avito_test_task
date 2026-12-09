@@ -279,8 +279,8 @@ def main() -> None:
     client_key = os.environ.get("AVITO_GATEWAY_CLIENT_KEY", "")
     upstream_key = os.environ.get("GPT2GIGA_API_KEY", "")
     token_budget_value = os.environ.get("AVITO_TOKEN_BUDGET", "").strip()
-    max_request_bytes = int(os.environ.get("AVITO_MAX_REQUEST_BYTES", "32768"))
-    max_completion_tokens = int(os.environ.get("AVITO_MAX_COMPLETION_TOKENS", "2048"))
+    max_request_bytes = int(os.environ.get("AVITO_MAX_REQUEST_BYTES", "262144"))
+    max_completion_tokens = int(os.environ.get("AVITO_MAX_COMPLETION_TOKENS", "8192"))
     local_embeddings_value = os.environ.get("AVITO_LOCAL_EMBEDDINGS", "false").strip().lower()
     if local_embeddings_value not in {"true", "false"}:
         raise RuntimeError("AVITO_LOCAL_EMBEDDINGS must be true or false")

@@ -267,6 +267,37 @@ def test_rejects_oversized_requests_and_clamps_completion_tokens() -> None:
     assert len(seen) == 1
 
 
+def test_agent_code_prompt_larger_than_old_limit_reaches_upstream() -> None:
+    received: list[dict[str, object]] = []
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        received.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json={"choices": [], "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6}},
+        )
+
+    app = create_app(
+        upstream_base_url="http://upstream/v1",
+        client_api_key="client-secret",
+        upstream_api_key="local-secret",
+        token_budget=100,
+        max_request_bytes=262_144,
+        max_completion_tokens=8_192,
+        client=httpx.AsyncClient(transport=httpx.MockTransport(upstream)),
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer client-secret"},
+            json={"model": "GigaChat-3-Ultra", "messages": [{"role": "user", "content": "x" * 45_000}]},
+        )
+
+    assert response.status_code == 200
+    assert len(received) == 1
+    assert received[0]["max_tokens"] == 8_192
+
+
 def test_serializes_parallel_requests_before_checking_cumulative_budget() -> None:
     calls = 0
     call_lock = threading.Lock()

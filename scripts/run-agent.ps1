@@ -85,6 +85,8 @@ try {
         data_manifest_sha256 = $manifestHash
         wall_time_limit_seconds = [long]$config.services.rdagent.environment.AVITO_RUN_SECONDS
         token_limit = [long]$config.services.rdagent.environment.AVITO_TOKEN_BUDGET
+        max_request_bytes = [long]$config.services.rdagent.environment.AVITO_MAX_REQUEST_BYTES
+        max_completion_tokens = [long]$config.services.rdagent.environment.AVITO_MAX_COMPLETION_TOKENS
         chat_model = [string]$config.services.rdagent.environment.CHAT_MODEL
         embedding_model = [string]$config.services.rdagent.environment.EMBEDDING_MODEL
         agent_command = ($agentCommand -join ' ')

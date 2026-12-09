@@ -109,7 +109,7 @@ still finish early on an error or exhausted quota. On wall-time expiry the
 runner terminates the RD-Agent process group, with a five-second grace before
 forced kill. The runner serializes chat and local embedding requests, rejects
 streaming, caps each request body at
-32,768 bytes and each chat completion at 2,048 tokens, and blocks further
+262,144 bytes and each chat completion at 8,192 tokens, and blocks further
 requests when cumulative reported usage reaches the budget. A single request
 that began below the threshold can cross it; that one request is the maximum
 overshoot opportunity. Its input and requested output are bounded as above,
