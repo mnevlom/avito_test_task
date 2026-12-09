@@ -50,6 +50,13 @@ services:
       GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
       GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-3-Ultra}
       GIGACHAT_BASE_URL: https://api.giga.chat/v1
+      GIGACHAT_CA_BUNDLE_FILE: /certs/russian_trusted_root_ca.pem
+      GIGACHAT_MAX_RETRIES: "2"
+    volumes:
+      - type: bind
+        source: ./certs/russian_trusted_root_ca.pem
+        target: /certs/russian_trusted_root_ca.pem
+        read_only: true
     ports:
       - "127.0.0.1:8090:8090"
     healthcheck:

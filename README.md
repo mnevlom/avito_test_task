@@ -77,8 +77,9 @@ separate UID, without `GPT2GIGA_API_KEY` in its environment.
 Before a real run, make separate limited calls to verify chat, JSON output,
 tool calls, and embeddings against the selected GigaChat quota. The Compose
 agent uses `GigaChat-3-Ultra` and `EmbeddingsGigaR` by default, and calls the
-grader over the private Compose network. Start the authenticated upstream
-gateway before a long unattended run. The following check resolves Compose,
+grader over the private Compose network. Compose mounts the trusted root
+documented in `certs/README.md` for verified TLS to GigaChat. Start the
+authenticated upstream gateway before a long unattended run. The following check resolves Compose,
 the prepared inputs, credential presence, and the two limits without starting
 services or calling GigaChat:
 
